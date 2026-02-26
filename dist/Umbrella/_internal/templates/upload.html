@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Upload Timetable - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Upload Timetable</h1>
+        <p>Upload a photo or PDF of your timetable as reference</p>
+    </div>
+    <a href="{{ url_for('main.timetable') }}" class="btn btn-outline btn-sm">← Back to Timetable</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">
+        <h2>📤 Upload File</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" enctype="multipart/form-data" id="uploadForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <div class="upload-icon">📁</div>
+                <h3>Click or drag & drop your file here</h3>
+                <p>Supports: PNG, JPG, JPEG, GIF, PDF (Max 16MB)</p>
+                <p id="selectedFile" style="margin-top:0.5rem; font-weight:600; color: var(--primary);"></p>
+            </div>
+            <input type="file" id="fileInput" name="file" accept=".png,.jpg,.jpeg,.gif,.pdf"
+                   style="display:none;" onchange="handleFileSelect(this)">
+            <div class="mt-2 text-center">
+                <button type="submit" class="btn btn-primary" id="uploadBtn" disabled>Upload File</button>
+            </div>
+        </form>
+
+        <div class="preview-container" id="previewContainer" style="display:none;">
+            <h3 class="mb-1">Preview:</h3>
+            <img id="previewImage" src="" alt="Preview" style="display:none;">
+            <p id="previewPdf" style="display:none; color: var(--text-secondary);">📄 PDF file selected — preview available after upload.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Tip Card -->
+<div class="card mb-3">
+    <div class="card-body" style="background: var(--info-light); border-radius: var(--radius);">
+        <h3 style="font-size: 1rem; margin-bottom: 0.5rem;">💡 How to use</h3>
+        <ol style="padding-left: 1.25rem; font-size: 0.9rem; color: var(--text-secondary); line-height: 1.8;">
+            <li>Upload a photo or PDF of your timetable here as a quick reference</li>
+            <li>Open your uploaded image alongside the <a href="{{ url_for('main.timetable') }}">Timetable page</a></li>
+            <li>Use the form on the Timetable page to add each class entry manually</li>
+            <li>Once your timetable is set up, mark attendance daily from the Dashboard!</li>
+        </ol>
+    </div>
+</div>
+
+<!-- Uploaded Files -->
+{% if uploaded_files %}
+<div class="card">
+    <div class="card-header">
+        <h2>📂 Your Uploaded Files</h2>
+    </div>
+    <div class="card-body">
+        <div class="uploaded-files">
+            {% for file in uploaded_files %}
+            <div class="uploaded-file-card">
+                {% set ext = file.original_filename.rsplit('.', 1)[-1].lower() %}
+                {% if ext in ['png', 'jpg', 'jpeg', 'gif'] %}
+                <div class="file-icon">
+                    <img src="{{ url_for('static', filename='uploads/' + file.filename) }}"
+                         alt="{{ file.original_filename }}"
+                         style="max-width:100%; max-height:150px; border-radius: 6px; cursor: pointer;"
+                         onclick="window.open(this.src, '_blank')">
+                </div>
+                {% else %}
+                <div class="file-icon">📄</div>
+                {% endif %}
+                <div class="file-name">{{ file.original_filename }}</div>
+                <div class="file-date">{{ file.upload_date.strftime('%b %d, %Y %I:%M %p') }}</div>
+                <div class="mt-1 btn-group" style="justify-content: center;">
+                    {% if ext == 'pdf' %}
+                    <a href="{{ url_for('static', filename='uploads/' + file.filename) }}" target="_blank"
+                       class="btn btn-outline btn-sm">View</a>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('main.delete_upload', file_id=file.id) }}" style="display:inline;"
+                          onsubmit="return confirm('Delete this file?')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function handleFileSelect(input) {
+    const file = input.files[0];
+    const selectedFile = document.getElementById('selectedFile');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewImage = document.getElementById('previewImage');
+    const previewPdf = document.getElementById('previewPdf');
+
+    if (file) {
+        selectedFile.textContent = '📎 ' + file.name;
+        uploadBtn.disabled = false;
+
+        previewImage.style.display = 'none';
+        previewPdf.style.display = 'none';
+
+        if (file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                previewImage.src = e.target.result;
+                previewImage.style.display = 'block';
+                previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        } else if (file.type === 'application/pdf') {
+            previewPdf.style.display = 'block';
+            previewContainer.style.display = 'block';
+        }
+    } else {
+        selectedFile.textContent = '';
+        uploadBtn.disabled = true;
+        previewContainer.style.display = 'none';
+    }
+}
+
+// Drag and drop
+const uploadArea = document.getElementById('uploadArea');
+if (uploadArea) {
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, () => uploadArea.classList.add('dragover'));
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, () => uploadArea.classList.remove('dragover'));
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        const fileInput = document.getElementById('fileInput');
+        fileInput.files = files;
+        handleFileSelect(fileInput);
+    });
+}
+</script>
+{% endblock %}

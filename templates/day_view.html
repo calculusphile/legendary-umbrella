@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}{{ day.strftime('%b %d, %Y') }} - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ day_name }}, {{ day.strftime('%B %d, %Y') }}</h1>
+        <p>Mark attendance for each class on this day</p>
+    </div>
+    <div class="btn-group">
+        <a href="{{ url_for('main.calendar_view', year=day.year, month=day.month) }}" class="btn btn-outline btn-sm">← Back to Calendar</a>
+    </div>
+</div>
+
+<!-- Bulk Actions -->
+{% set has_unmarked = records | selectattr('status', 'equalto', 'unmarked') | list | length > 0 %}
+{% if has_unmarked %}
+<div class="card mb-2">
+    <div class="card-body d-flex items-center justify-between flex-wrap gap-1">
+        <span style="font-weight:600;">⚡ Quick Actions</span>
+        <div class="btn-group">
+            <button class="btn btn-success btn-sm" onclick="markAllDay('{{ day.isoformat() }}', 'present')">
+                ✅ Mark All Present
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="markAllDay('{{ day.isoformat() }}', 'absent')">
+                ❌ Mark All Absent
+            </button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if timetable_entries %}
+<div class="today-classes">
+    {% for entry in timetable_entries %}
+    {% set record = record_by_subject.get(entry.subject_id) %}
+    {% set subj = subject_map.get(entry.subject_id) %}
+    <div class="today-class-card" id="class-{{ entry.subject_id }}" data-subject-id="{{ entry.subject_id }}">
+        <div class="today-class-info">
+            <span class="class-name">
+                {{ subj.short_name or subj.name }}
+                {% if subj.is_lab %}<span class="badge badge-safe" style="font-size:0.65rem;">LAB</span>{% endif %}
+            </span>
+            <span class="class-time">🕐 {{ entry.start_time }} - {{ entry.end_time }}
+                {% if entry.room %} &bull; 📍 {{ entry.room }}{% endif %}
+            </span>
+            <span class="class-time">
+                📊 {{ subj.attendance_percentage }}% ({{ subj.attended_classes }}/{{ subj.marked_total }})
+                {% if subj.can_skip %}
+                    &bull; <span class="text-success">Can skip {{ subj.classes_can_skip }}</span>
+                {% elif subj.classes_needed_to_recover > 0 %}
+                    &bull; <span class="text-danger">Need {{ subj.classes_needed_to_recover }} more</span>
+                {% else %}
+                    &bull; <span class="text-danger">Don't skip!</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="today-class-actions">
+            {% if record and record.status != 'unmarked' %}
+                {% if record.status == 'present' %}
+                    <span class="attendance-status present" id="status-{{ entry.subject_id }}">✓ Present</span>
+                {% else %}
+                    <span class="attendance-status absent" id="status-{{ entry.subject_id }}">✗ Absent</span>
+                {% endif %}
+                <button class="btn btn-outline btn-sm"
+                        onclick="markAttendance({{ entry.subject_id }}, '{{ 'absent' if record.status == 'present' else 'present' }}', '{{ day.isoformat() }}')">
+                    Change to {{ 'Absent' if record.status == 'present' else 'Present' }}
+                </button>
+            {% else %}
+                <button class="btn btn-success btn-sm mark-btn"
+                        onclick="markAttendance({{ entry.subject_id }}, 'present', '{{ day.isoformat() }}')">
+                    ✅ Present
+                </button>
+                <button class="btn btn-danger btn-sm mark-btn"
+                        onclick="markAttendance({{ entry.subject_id }}, 'absent', '{{ day.isoformat() }}')">
+                    ❌ Absent
+                </button>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <h3>No classes on this day</h3>
+            <p>There are no timetable entries for {{ day_name }}.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+
+async function markAttendance(subjectId, status, dateStr) {
+    try {
+        const res = await fetch('/api/mark', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({ subject_id: subjectId, status: status, date: dateStr }),
+        });
+
+        const data = await res.json();
+        if (data.ok) {
+            // Reload to reflect changes (simplest approach)
+            window.location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    } catch (err) {
+        alert('Network error. Please try again.');
+    }
+}
+
+async function markAllDay(dateStr, status) {
+    try {
+        const res = await fetch('/api/mark-bulk', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({ date: dateStr, status: status }),
+        });
+
+        const data = await res.json();
+        if (data.ok) {
+            window.location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    } catch (err) {
+        alert('Network error. Please try again.');
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Dashboard</h1>
+        <p>Semester started {{ semester_start.strftime('%B %d, %Y') }} &bull; Real-time attendance overview</p>
+    </div>
+    <div class="btn-group">
+        <a href="{{ url_for('main.calendar_view') }}" class="btn btn-primary btn-sm">📅 Open Calendar</a>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="stats-grid" id="statsGrid">
+    <div class="stat-card">
+        <div class="stat-icon primary">📚</div>
+        <div class="stat-info">
+            <h3>{{ total_subjects + total_labs }}</h3>
+            <p>{{ total_subjects }} Theory + {{ total_labs }} Labs</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon {% if overall_pct >= 80 %}success{% elif overall_pct >= 75 %}warning{% else %}danger{% endif %}">📊</div>
+        <div class="stat-info">
+            <h3 id="overallPct">{{ overall_pct }}%</h3>
+            <p>Overall Attendance</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon success">✅</div>
+        <div class="stat-info">
+            <h3 id="attendedCount">{{ all_attended }}/{{ all_marked }}</h3>
+            <p>Classes Attended</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon {% if subjects_at_risk > 0 %}danger{% else %}success{% endif %}">⚠️</div>
+        <div class="stat-info">
+            <h3 id="atRiskCount">{{ subjects_at_risk }}</h3>
+            <p>Subjects at Risk</p>
+        </div>
+    </div>
+</div>
+
+{% if total_unmarked > 0 %}
+<div class="alert alert-warning mb-2">
+    ⏳ You have <strong>{{ total_unmarked }} unmarked class{{ 'es' if total_unmarked > 1 else '' }}</strong> that need attention.
+    <a href="{{ url_for('main.calendar_view') }}" style="font-weight:700;">Open Calendar →</a>
+</div>
+{% endif %}
+
+<!-- Today's Classes -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2>📅 Today — {{ today_day }}, {{ today_date.strftime('%B %d') }}</h2>
+        {% if today_entries %}
+        <a href="{{ url_for('main.calendar_day', date_str=today_date.isoformat()) }}" class="btn btn-outline btn-sm">View Day →</a>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if today_entries %}
+        <div class="today-classes">
+            {% for entry in today_entries %}
+            {% set record = today_status_map.get(entry.subject_id) %}
+            {% set subj = entry.subject %}
+            <div class="today-class-card">
+                <div class="today-class-info">
+                    <span class="class-name">
+                        {{ subj.short_name or subj.name }}
+                        {% if subj.is_lab %}<span class="badge badge-safe" style="font-size:0.65rem;">LAB</span>{% endif %}
+                    </span>
+                    <span class="class-time">🕐 {{ entry.start_time }} - {{ entry.end_time }}
+                        {% if entry.room %} &bull; 📍 {{ entry.room }}{% endif %}
+                    </span>
+                    <span class="class-time">
+                        📊 {{ subj.attendance_percentage }}%
+                        {% if subj.can_skip %}
+                            &bull; <span class="text-success">Can skip {{ subj.classes_can_skip }}</span>
+                        {% else %}
+                            &bull; <span class="text-danger">Don't skip!</span>
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="today-class-actions">
+                    {% if record and record.status != 'unmarked' %}
+                        {% if record.status == 'present' %}
+                            <span class="attendance-status present">✓ Present</span>
+                        {% else %}
+                            <span class="attendance-status absent">✗ Absent</span>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('main.mark_attendance') }}" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="subject_id" value="{{ entry.subject_id }}">
+                            <input type="hidden" name="date" value="{{ today_date.isoformat() }}">
+                            <input type="hidden" name="next" value="{{ url_for('main.dashboard') }}">
+                            <button type="submit" name="status" value="{{ 'absent' if record.status == 'present' else 'present' }}"
+                                    class="btn btn-outline btn-sm">
+                                Change
+                            </button>
+                        </form>
+                    {% else %}
+                        <form method="POST" action="{{ url_for('main.mark_attendance') }}" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="subject_id" value="{{ entry.subject_id }}">
+                            <input type="hidden" name="date" value="{{ today_date.isoformat() }}">
+                            <input type="hidden" name="next" value="{{ url_for('main.dashboard') }}">
+                            <button type="submit" name="status" value="present" class="btn btn-success btn-sm">Present</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('main.mark_attendance') }}" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="subject_id" value="{{ entry.subject_id }}">
+                            <input type="hidden" name="date" value="{{ today_date.isoformat() }}">
+                            <input type="hidden" name="next" value="{{ url_for('main.dashboard') }}">
+                            <button type="submit" name="status" value="absent" class="btn btn-danger btn-sm">Absent</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">🎉</div>
+            <h3>No classes today!</h3>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Subject Cards Overview -->
+<div class="card">
+    <div class="card-header">
+        <h2>📊 Subject-wise Attendance — Can You Skip?</h2>
+        <a href="{{ url_for('main.subjects') }}" class="btn btn-outline btn-sm">Details →</a>
+    </div>
+    <div class="card-body">
+        <div class="subjects-grid" id="subjectsGrid">
+            {% for subject in subjects %}
+            {% if subject.marked_total > 0 or subject.unmarked_classes > 0 %}
+            <div class="subject-card" id="subject-{{ subject.id }}">
+                <div class="subject-card-header">
+                    <h3>{{ subject.short_name or subject.name }}
+                        {% if subject.is_lab %}<span class="badge badge-safe" style="font-size:0.6rem;">LAB</span>{% endif %}
+                    </h3>
+                    <span class="badge badge-{{ subject.status }}">{{ subject.status|upper }}</span>
+                </div>
+
+                <div class="progress-container">
+                    <div class="progress-info">
+                        <span>{{ subject.attendance_percentage }}%</span>
+                        <span>Benchmark: {{ subject.benchmark }}%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill {{ subject.status }}"
+                             style="width: {{ [subject.attendance_percentage, 100]|min }}%"></div>
+                        <div class="progress-benchmark" style="left: {{ subject.benchmark }}%"></div>
+                    </div>
+                </div>
+
+                <div class="subject-stats">
+                    <div class="subject-stat">
+                        <div class="value">{{ subject.attended_classes }}/{{ subject.marked_total }}</div>
+                        <div class="label">Attended</div>
+                    </div>
+                    <div class="subject-stat">
+                        <div class="value {% if subject.unmarked_classes > 0 %}text-warning{% endif %}">{{ subject.unmarked_classes }}</div>
+                        <div class="label">Unmarked</div>
+                    </div>
+                </div>
+
+                {% if subject.can_skip and subject.marked_total > 0 %}
+                <div class="skip-info can-skip">
+                    ✅ Can skip {{ subject.classes_can_skip }} class{{ 'es' if subject.classes_can_skip != 1 else '' }}
+                </div>
+                {% elif subject.classes_needed_to_recover > 0 %}
+                <div class="skip-info needs-recovery">
+                    ⚠️ Attend {{ subject.classes_needed_to_recover }} more to reach {{ subject.benchmark }}%
+                </div>
+                {% elif subject.marked_total > 0 %}
+                <div class="skip-info cannot-skip">
+                    ❌ Cannot skip — will drop below {{ subject.benchmark }}%
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Auto-refresh stats every 30 seconds
+setInterval(async () => {
+    try {
+        const res = await fetch('/api/stats');
+        const stats = await res.json();
+        // Could update DOM here for live updates
+        console.log('Stats refreshed', stats);
+    } catch (e) {}
+}, 30000);
+</script>
+{% endblock %}

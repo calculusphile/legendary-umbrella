@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Subjects - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Subjects</h1>
+        <p>Detailed attendance breakdown per subject</p>
+    </div>
+</div>
+
+<div class="subjects-grid">
+    {% for subject in subjects %}
+    <div class="subject-card">
+        <div class="subject-card-header">
+            <h3>{{ subject.short_name or subject.name }}
+                {% if subject.is_lab %}<span class="badge badge-safe" style="font-size:0.6rem;">LAB</span>{% endif %}
+            </h3>
+            <span class="badge badge-{{ subject.status }}">{{ subject.status|upper }}</span>
+        </div>
+
+        <p class="text-muted mb-1" style="font-size:0.8rem;">{{ subject.name }}</p>
+
+        <div class="progress-container">
+            <div class="progress-info">
+                <span>{{ subject.attendance_percentage }}%</span>
+                <span>Target: {{ subject.benchmark }}%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill {{ subject.status }}"
+                     style="width: {{ [subject.attendance_percentage, 100]|min }}%"></div>
+                <div class="progress-benchmark" style="left: {{ subject.benchmark }}%"></div>
+            </div>
+        </div>
+
+        <div class="subject-stats" style="grid-template-columns: repeat(4, 1fr);">
+            <div class="subject-stat">
+                <div class="value text-success">{{ subject.attended_classes }}</div>
+                <div class="label">Present</div>
+            </div>
+            <div class="subject-stat">
+                <div class="value text-danger">{{ subject.absent_classes }}</div>
+                <div class="label">Absent</div>
+            </div>
+            <div class="subject-stat">
+                <div class="value text-warning">{{ subject.unmarked_classes }}</div>
+                <div class="label">Unmarked</div>
+            </div>
+            <div class="subject-stat">
+                <div class="value">{{ subject.total_classes }}</div>
+                <div class="label">Total</div>
+            </div>
+        </div>
+
+        {% if subject.can_skip and subject.marked_total > 0 %}
+        <div class="skip-info can-skip">
+            ✅ Can skip {{ subject.classes_can_skip }} class{{ 'es' if subject.classes_can_skip != 1 else '' }}
+        </div>
+        {% elif subject.classes_needed_to_recover > 0 %}
+        <div class="skip-info needs-recovery">
+            ⚠️ Attend {{ subject.classes_needed_to_recover }} more to reach {{ subject.benchmark }}%
+        </div>
+        {% elif subject.marked_total > 0 %}
+        <div class="skip-info cannot-skip">
+            ❌ Cannot skip — attendance will drop below {{ subject.benchmark }}%
+        </div>
+        {% endif %}
+
+        <div class="mt-1">
+            <form method="POST" action="{{ url_for('main.edit_subject', subject_id=subject.id) }}" class="form-inline" style="gap:0.5rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group" style="flex:1;">
+                    <label style="font-size:0.75rem;">Benchmark %</label>
+                    <input type="number" name="benchmark" value="{{ subject.benchmark|int }}" min="0" max="100"
+                           style="padding:0.375rem 0.5rem; font-size:0.85rem;">
+                </div>
+                <button type="submit" class="btn btn-outline btn-sm" style="margin-top:auto;">Update</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

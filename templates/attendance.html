@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Attendance History - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Attendance History</h1>
+        <p>View marked attendance records</p>
+    </div>
+    <a href="{{ url_for('main.calendar_view') }}" class="btn btn-primary btn-sm">📅 Calendar View</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <!-- Filters -->
+        <div class="history-filters">
+            <form method="GET" class="form-inline" style="width:100%;">
+                <div class="form-group">
+                    <label for="filter_subject">Filter by Subject</label>
+                    <select id="filter_subject" name="subject_id" onchange="this.form.submit()">
+                        <option value="">All Subjects</option>
+                        {% for subject in subjects %}
+                        <option value="{{ subject.id }}" {% if filter_subject == subject.id %}selected{% endif %}>
+                            {{ subject.short_name or subject.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+        </div>
+
+        {% if history %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Day</th>
+                        <th>Subject</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in history %}
+                    {% set subj = subject_map.get(record.subject_id) %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('main.calendar_day', date_str=record.date.isoformat()) }}">
+                                {{ record.date.strftime('%b %d, %Y') }}
+                            </a>
+                        </td>
+                        <td>{{ record.date.strftime('%A') }}</td>
+                        <td>{{ subj.short_name or subj.name if subj else 'Unknown' }}
+                            {% if subj and subj.is_lab %}<span class="badge badge-safe" style="font-size:0.6rem;">LAB</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if subj %}
+                                {% set day_code = ['mon','tue','wed','thu','fri','sat','sun'][record.date.weekday()] %}
+                                {% for entry in subj.timetable_entries if entry.day_of_week == day_code %}
+                                    {{ entry.start_time }}-{{ entry.end_time }}
+                                {% endfor %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if record.status == 'present' %}
+                                <span class="attendance-status present">✓ Present</span>
+                            {% else %}
+                                <span class="attendance-status absent">✗ Absent</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <h3>No attendance records yet</h3>
+            <p>Use the <a href="{{ url_for('main.calendar_view') }}">Calendar</a> to mark your attendance.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

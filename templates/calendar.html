@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Calendar - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>📅 Attendance Calendar</h1>
+        <p>Click any day to mark attendance for individual classes</p>
+    </div>
+    <div class="btn-group">
+        <a href="{{ url_for('main.calendar_view', year=prev_year, month=prev_month) }}" class="btn btn-outline btn-sm">← Prev</a>
+        <span class="btn btn-outline btn-sm" style="pointer-events:none; font-weight:700;">{{ month_name }}</span>
+        <a href="{{ url_for('main.calendar_view', year=next_year, month=next_month) }}" class="btn btn-outline btn-sm">Next →</a>
+    </div>
+</div>
+
+<!-- Legend -->
+<div class="calendar-legend mb-2">
+    <span class="legend-item"><span class="legend-dot dot-present"></span> All Present</span>
+    <span class="legend-item"><span class="legend-dot dot-absent"></span> Has Absences</span>
+    <span class="legend-item"><span class="legend-dot dot-unmarked"></span> Unmarked Classes</span>
+    <span class="legend-item"><span class="legend-dot dot-mixed"></span> Partially Marked</span>
+</div>
+
+<div class="calendar-grid">
+    <!-- Header Row -->
+    <div class="cal-header">Mon</div>
+    <div class="cal-header">Tue</div>
+    <div class="cal-header">Wed</div>
+    <div class="cal-header">Thu</div>
+    <div class="cal-header">Fri</div>
+    <div class="cal-header cal-weekend">Sat</div>
+    <div class="cal-header cal-weekend">Sun</div>
+
+    {% for week in weeks %}
+        {% for day_data in week %}
+        <div class="cal-cell {% if not day_data.in_month %}cal-other-month{% endif %} {% if day_data.is_today %}cal-today{% endif %} {% if day_data.is_weekend %}cal-weekend-cell{% endif %} {% if day_data.records %}cal-has-classes{% endif %}"
+             {% if day_data.records and day_data.in_month %}
+             onclick="window.location='{{ url_for('main.calendar_day', date_str=day_data.date.isoformat()) }}'"
+             style="cursor:pointer;"
+             {% endif %}>
+            <div class="cal-date">{{ day_data.date.day }}</div>
+            {% if day_data.records and day_data.in_month %}
+            <div class="cal-classes">
+                {% set ns = namespace(present=0, absent=0, unmarked=0) %}
+                {% for r in day_data.records %}
+                    {% if r.status == 'present' %}{% set ns.present = ns.present + 1 %}
+                    {% elif r.status == 'absent' %}{% set ns.absent = ns.absent + 1 %}
+                    {% else %}{% set ns.unmarked = ns.unmarked + 1 %}{% endif %}
+                {% endfor %}
+
+                {% if ns.unmarked > 0 %}
+                <div class="cal-dots">
+                    {% for r in day_data.records %}
+                    <span class="cal-dot
+                        {% if r.status == 'present' %}dot-p{% elif r.status == 'absent' %}dot-a{% else %}dot-u{% endif %}"
+                          title="{{ subject_map[r.subject_id].short_name or subject_map[r.subject_id].name }}: {{ r.status }}"></span>
+                    {% endfor %}
+                </div>
+                <div class="cal-summary unmarked-summary">{{ ns.unmarked }} unmarked</div>
+                {% elif ns.absent > 0 %}
+                <div class="cal-dots">
+                    {% for r in day_data.records %}
+                    <span class="cal-dot
+                        {% if r.status == 'present' %}dot-p{% elif r.status == 'absent' %}dot-a{% else %}dot-u{% endif %}"
+                          title="{{ subject_map[r.subject_id].short_name }}: {{ r.status }}"></span>
+                    {% endfor %}
+                </div>
+                <div class="cal-summary absent-summary">{{ ns.present }}/{{ ns.present + ns.absent }}</div>
+                {% else %}
+                <div class="cal-dots">
+                    {% for r in day_data.records %}
+                    <span class="cal-dot dot-p"
+                          title="{{ subject_map[r.subject_id].short_name }}: present"></span>
+                    {% endfor %}
+                </div>
+                <div class="cal-summary present-summary">All ✓</div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    {% endfor %}
+</div>
+
+<!-- Quick stats below calendar -->
+<div class="stats-grid mt-3">
+    {% set ns = namespace(total_unmarked=0) %}
+    {% for week in weeks %}
+        {% for day_data in week %}
+            {% if day_data.in_month %}
+                {% for r in day_data.records %}
+                    {% if r.status == 'unmarked' %}{% set ns.total_unmarked = ns.total_unmarked + 1 %}{% endif %}
+                {% endfor %}
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+    <div class="stat-card">
+        <div class="stat-icon warning">⏳</div>
+        <div class="stat-info">
+            <h3>{{ ns.total_unmarked }}</h3>
+            <p>Unmarked This Month</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

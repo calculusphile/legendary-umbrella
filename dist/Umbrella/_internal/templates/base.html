@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Umbrella{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    {% if current_user.is_authenticated and current_user.setup_complete %}
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="nav-logo">☂️</span>
+            <a href="{{ url_for('main.dashboard') }}">Umbrella</a>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('main.dashboard') }}" class="{% if request.endpoint == 'main.dashboard' %}active{% endif %}">Dashboard</a>
+            <a href="{{ url_for('main.calendar_view') }}" class="{% if 'calendar' in (request.endpoint or '') %}active{% endif %}">Calendar</a>
+            <a href="{{ url_for('main.subjects') }}" class="{% if request.endpoint == 'main.subjects' %}active{% endif %}">Subjects</a>
+            <a href="{{ url_for('main.timetable') }}" class="{% if request.endpoint == 'main.timetable' %}active{% endif %}">Timetable</a>
+            <a href="{{ url_for('main.attendance') }}" class="{% if request.endpoint == 'main.attendance' %}active{% endif %}">History</a>
+            <a href="{{ url_for('main.upload_timetable') }}" class="{% if 'upload' in (request.endpoint or '') %}active{% endif %}">Upload</a>
+        </div>
+        <div class="nav-user">
+            <span class="user-greeting">{{ current_user.username }} ({{ current_user.lab_group }})</span>
+            <a href="{{ url_for('main.setup') }}" class="btn btn-sm btn-outline" title="Re-setup">⚙️</a>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline">Logout</a>
+        </div>
+        <button class="nav-toggle" onclick="toggleNav()">☰</button>
+    </nav>
+    {% endif %}
+
+    <main class="main-content {% if not current_user.is_authenticated or not current_user.setup_complete %}auth-page{% endif %}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    <span>{{ message }}</span>
+                    <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Timetable - Umbrella{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Weekly Timetable</h1>
+        <p>Your class schedule (auto-populated from setup)</p>
+    </div>
+    <a href="{{ url_for('main.upload_timetable') }}" class="btn btn-outline btn-sm">📷 Upload Reference</a>
+</div>
+
+<div class="timetable-grid">
+    {% for day_code, day_data in timetable_by_day.items() %}
+    <div class="day-column">
+        <div class="day-header">{{ day_data.name }}</div>
+        <div class="day-slots">
+            {% if day_data.entries %}
+                {% for entry in day_data.entries %}
+                <div class="time-slot {% if entry.subject.is_lab %}lab-slot{% endif %}">
+                    <div class="slot-subject">{{ entry.subject.short_name or entry.subject.name }}
+                        {% if entry.subject.is_lab %}<span style="font-size:0.65rem; opacity:0.7">LAB</span>{% endif %}
+                    </div>
+                    <div class="slot-time">{{ entry.start_time }} - {{ entry.end_time }}</div>
+                    {% if entry.room %}
+                    <div class="slot-room">📍 {{ entry.room }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted text-center" style="font-size:0.8rem; padding:1rem 0;">No classes</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
